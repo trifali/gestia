@@ -305,16 +305,26 @@ export function VoiceNotePlayer({
   const [time, setTime] = useState(0);
   const [rate, setRate] = useState<(typeof RATES)[number]>(1);
 
+  // Le lien est signé à nouveau à chaque rechargement des notes — revenir sur
+  // l'onglet en déclenche un. Seul le chemin, sans la signature, désigne
+  // l'enregistrement : reconstruire le lecteur pour une nouvelle signature
+  // remettrait l'écran à zéro pendant que l'ancien son continue de jouer.
+  const recording = url.split('?')[0];
+  const urlRef = useRef(url);
+  urlRef.current = url;
+  const mediaRef = useRef<HTMLAudioElement | null>(null);
+
   useEffect(() => {
     if (!containerRef.current) return;
     // `preload='none'` : une liste de vingt notes ne télécharge rien tant
     // qu'on n'en écoute pas une.
     const media = new Audio();
     media.preload = 'none';
+    mediaRef.current = media;
     const ws = WaveSurfer.create({
       container: containerRef.current,
       media,
-      url,
+      url: urlRef.current,
       // Sans onde enregistrée, wavesurfer téléchargerait le fichier pour la
       // calculer — ce que le stockage refuse depuis une autre origine.
       peaks: [peaks?.length ? peaks : new Array(60).fill(0.25)],
@@ -352,13 +362,25 @@ export function VoiceNotePlayer({
     return () => {
       if (activePlayer === ws) activePlayer = null;
       ws.destroy();
+      // wavesurfer ne coupe pas un élément audio qu'il n'a pas créé : sans ceci,
+      // le son survit au lecteur.
+      media.pause();
+      media.removeAttribute('src');
+      media.load();
       wsRef.current = null;
+      mediaRef.current = null;
     };
-  }, [url]);
+  }, [recording]);
 
   function togglePlay() {
     const ws = wsRef.current;
     if (!ws) return;
+    // Jamais lancé : on part du lien le plus récent, au cas où la page serait
+    // restée ouverte au-delà de l'expiration du premier.
+    const media = mediaRef.current;
+    if (media && media.readyState === HTMLMediaElement.HAVE_NOTHING && media.src !== urlRef.current) {
+      media.src = urlRef.current;
+    }
     if (!playing) setLoading(true);
     ws.playPause().catch(() => {
       setLoading(false);
