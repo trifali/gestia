@@ -1,6 +1,13 @@
 import { HttpError } from 'wasp/server';
 import type { GetClients, CreateClient, UpdateClient, DeleteClient } from 'wasp/server/operations';
 import type { Client, Document, DocumentItem, Payment, Meeting, Project } from 'wasp/entities';
+import { pickFields } from '../../server/validation';
+
+/** The only columns a client form may write. Never pass the raw arguments to Prisma (see `pickFields`). */
+const CLIENT_FIELDS = [
+  'name', 'contactName', 'email', 'phone', 'address',
+  'city', 'province', 'postalCode', 'notes', 'status',
+] as const;
 
 function ensureCompany(user: any): string {
   if (!user) throw new HttpError(401);
@@ -50,15 +57,15 @@ type CreateClientArgs = Partial<Omit<Client, 'id' | 'createdAt' | 'updatedAt' | 
 export const createClient: CreateClient<CreateClientArgs, Client> = async (args, context) => {
   const companyId = ensureCompany(context.user);
   if (!args.name?.trim()) throw new HttpError(400, 'Le nom du client est requis.');
-  return context.entities.Client.create({ data: { ...args, companyId } as any });
+  return context.entities.Client.create({ data: { ...pickFields(args, CLIENT_FIELDS), companyId } as any });
 };
 
 type UpdateClientArgs = { id: string } & Partial<Omit<Client, 'id' | 'createdAt' | 'updatedAt' | 'companyId'>>;
-export const updateClient: UpdateClient<UpdateClientArgs, Client> = async ({ id, ...data }, context) => {
+export const updateClient: UpdateClient<UpdateClientArgs, Client> = async ({ id, ...rest }, context) => {
   const companyId = ensureCompany(context.user);
   const existing = await context.entities.Client.findUnique({ where: { id } });
   if (!existing || existing.companyId !== companyId) throw new HttpError(404);
-  return context.entities.Client.update({ where: { id }, data });
+  return context.entities.Client.update({ where: { id }, data: pickFields(rest, CLIENT_FIELDS) });
 };
 
 export const deleteClient: DeleteClient<{ id: string }, { id: string }> = async ({ id }, context) => {

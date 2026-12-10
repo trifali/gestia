@@ -8,6 +8,7 @@ import {
   deleteCalendarEvent,
   getBusySlots,
 } from './googleCalendarHelper';
+import { pickFields } from '../../server/validation';
 
 function ensureCompany(user: any): string {
   if (!user) throw new HttpError(401);
@@ -228,7 +229,8 @@ export const updateMeeting: UpdateMeeting<UpdateMeetingArgs, Meeting> = async (
   return context.entities.Meeting.update({
     where: { id },
     data: {
-      ...rest,
+      // Only these columns: never the raw arguments (see `pickFields`).
+      ...pickFields(rest, ['title', 'description', 'clientId'] as const),
       ...(startsAt !== undefined ? { startsAt: newStartsAt, endsAt: newEndsAt } : {}),
       ...(attendeeEmails !== undefined ? { attendeeEmails } : {}),
     },

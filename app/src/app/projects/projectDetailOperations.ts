@@ -2,8 +2,14 @@ import { HttpError } from 'wasp/server';
 import { randomBytes } from 'crypto';
 import { getPresignedUrl } from '../../server/storage';
 import { logActivity } from '../activity/operations';
+import { pickFields } from '../../server/validation';
+import { PROJECT_FIELDS } from './operations';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
+
+/** The only columns these forms may write. Never pass the raw arguments to Prisma (see `pickFields`). */
+const TASK_FIELDS = ['title', 'description', 'status', 'priority', 'sortOrder'] as const;
+const NOTE_FIELDS = ['content', 'isPrivate'] as const;
 
 function ensureCompany(user: any): string {
   if (!user) throw new HttpError(401);
@@ -138,7 +144,7 @@ export const updateProjectDetail = async (
   const existing = await ensureProjectOwned(id, companyId, context.entities);
   const updated = await context.entities.Project.update({
     where: { id },
-    data: rest,
+    data: pickFields(rest, PROJECT_FIELDS),
     include: { client: true },
   });
   if (rest.status && rest.status !== existing.status) {
@@ -187,7 +193,7 @@ export const updateProjectTask = async (
   const project = await ensureProjectOwned(task.projectId, companyId, context.entities);
   const updated = await context.entities.ProjectTask.update({
     where: { id },
-    data: rest,
+    data: pickFields(rest, TASK_FIELDS),
   });
   if (rest.status && rest.status !== task.status) {
     await logActivity(context.entities, {
@@ -250,7 +256,7 @@ export const updateProjectNote = async ({ id, ...rest }: UpdateNoteArgs, context
   await ensureProjectOwned(note.projectId, companyId, context.entities);
   return context.entities.ProjectNote.update({
     where: { id },
-    data: rest,
+    data: pickFields(rest, NOTE_FIELDS),
     include: { user: { select: { fullName: true, email: true } } },
   });
 };

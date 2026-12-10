@@ -2,6 +2,10 @@ import { HttpError } from 'wasp/server';
 import type { GetProjects, CreateProject, UpdateProject, DeleteProject } from 'wasp/server/operations';
 import type { Project, Client } from 'wasp/entities';
 import { logActivity } from '../activity/operations';
+import { pickFields } from '../../server/validation';
+
+/** The only columns a project form may write. Never pass the raw arguments to Prisma (see `pickFields`). */
+export const PROJECT_FIELDS = ['name', 'description', 'clientId', 'status'] as const;
 
 function ensureCompany(user: any): string {
   if (!user) throw new HttpError(401);
@@ -57,7 +61,7 @@ export const updateProject: UpdateProject<UpdateProjectArgs, Project> = async ({
   if (!existing || existing.companyId !== companyId) throw new HttpError(404);
   const updated = await context.entities.Project.update({
     where: { id },
-    data: rest,
+    data: pickFields(rest, PROJECT_FIELDS),
   });
   // Log status changes
   if (rest.status && rest.status !== existing.status) {
