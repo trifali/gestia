@@ -254,6 +254,8 @@ export function IntakePanel({
           onAlertsChanged={refetchConfig}
           autoReply={cfg.autoReply}
           canAutoReply={cfg.canAutoReply}
+          metaDatasetId={cfg.metaDatasetId ?? null}
+          metaTokenSet={!!cfg.metaTokenSet}
           onSimulated={async () => {
             await refetchSample();
             setListening(false);

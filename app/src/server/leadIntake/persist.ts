@@ -141,7 +141,7 @@ export async function insertMappedLead(
 
   // Première étape du parcours chez Meta : le prospect brut, dans sa colonne
   // d'arrivée. Meta exige de la recevoir avant toute étape suivante.
-  sendLeadStage({ companyId: args.companyId, externalId: (row as any).externalId, status: args.status });
+  sendLeadStage({ searchId: args.searchId, externalId: (row as any).externalId, status: args.status });
 
   // Les champs non associés deviennent une note de la fiche — une entrée
   // `LeadNote`, pas la colonne `Lead.notes`.

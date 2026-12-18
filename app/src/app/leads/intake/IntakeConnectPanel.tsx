@@ -40,6 +40,7 @@ import { INTAKE_ALERT_MAX_PHONES } from '../../../shared/leadIntake';
 import { formatMontrealTime } from '../../../client/format';
 import { buildRecipes } from './recipes';
 import { IntakeAutoReplyPanel } from './IntakeAutoReplyPanel';
+import { IntakeMetaPanel } from './IntakeMetaPanel';
 import type { IntakeSample } from '../intakeOperations';
 import type { IntakeAutoReply } from '../../../shared/leadIntakeAutoReply';
 
@@ -61,6 +62,8 @@ export function IntakeConnectPanel({
   onAlertsChanged,
   autoReply,
   canAutoReply,
+  metaDatasetId,
+  metaTokenSet,
 }: {
   searchId: string;
   url: string;
@@ -85,6 +88,9 @@ export function IntakeConnectPanel({
   /** Réponse automatique au prospect, telle qu'enregistrée. */
   autoReply: IntakeAutoReply;
   canAutoReply: boolean;
+  /** Retour des étapes vers Meta : jeu de données visé, et présence d'un jeton. */
+  metaDatasetId: string | null;
+  metaTokenSet: boolean;
 }) {
   const [secret, setSecret] = useState<string | null>(null);
   const [revealing, setRevealing] = useState(false);
@@ -204,6 +210,14 @@ export function IntakeConnectPanel({
         isAdmin={isAdmin}
         saved={autoReply}
         canSend={canAutoReply}
+        onSaved={onAlertsChanged}
+      />
+
+      <IntakeMetaPanel
+        searchId={searchId}
+        isAdmin={isAdmin}
+        datasetId={metaDatasetId}
+        tokenSet={metaTokenSet}
         onSaved={onAlertsChanged}
       />
 

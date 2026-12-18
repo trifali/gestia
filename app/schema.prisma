@@ -1234,6 +1234,13 @@ model LeadInboundWebhook {
   // un tableur de rappels n'en mérite aucun.
   autoReply Json @default("{}")
 
+  // Retour des étapes vers Meta (Conversions API pour CRM, voir server/metaCrm).
+  // Par source : un tableau alimente les publicités d'un produit, donc un jeu de
+  // données. Les deux vides = rien n'est envoyé. Le jeton ne revient jamais au
+  // client, comme telnyxApiKey : l'écran sait seulement s'il existe.
+  metaDatasetId   String?
+  metaAccessToken String?
+
   events LeadInboundEvent[]
 
   @@index([companyId])

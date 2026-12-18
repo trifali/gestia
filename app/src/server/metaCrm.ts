@@ -7,23 +7,23 @@
  * deviennent réellement « qualifié » ou « converti », et non vers celles qui
  * remplissent simplement le formulaire.
  *
+ * Réglé par tableau, pas par serveur : le jeu de données et son jeton vivent
+ * sur la source du tableau (`LeadInboundWebhook.metaDatasetId` et
+ * `metaAccessToken`), saisis dans le panneau « Connexion ». Deux tableaux
+ * peuvent ainsi alimenter deux comptes publicitaires différents, et un tableau
+ * sans réglage n'envoie rien.
+ *
  * Un prospect Meta se reconnaît à son `externalId` : l'export de Meta l'écrit
  * `l:<chiffres>`, et c'est cette valeur que la clé anti-doublon du webhook
  * enregistre. Tout autre prospect (Google Maps, saisie manuelle, autre source)
  * est ignoré sans bruit.
  *
- * Configuration (variables d'environnement serveur) :
- *   META_CRM_DATASET_ID     identifiant du jeu de données CRM (Events Manager)
- *   META_CRM_ACCESS_TOKEN   jeton d'accès de ce jeu de données
- *   META_CRM_COMPANY_ID     facultatif — limite l'envoi à une seule entreprise
- *   META_GRAPH_API_VERSION  facultatif — version de l'API Graph
- *
- * Sans identifiant ni jeton, rien n'est envoyé : la fonction est inerte.
- *
  * Jamais bloquant : un déplacement de carte ne doit pas échouer, ni même
  * ralentir, parce que Meta est lent ou refuse un événement. L'envoi part en
  * arrière-plan et ses erreurs finissent dans le journal.
  */
+
+import { prisma } from 'wasp/server';
 
 const DEFAULT_GRAPH_VERSION = 'v24.0';
 const TIMEOUT_MS = 8000;
@@ -36,7 +36,8 @@ export function metaLeadId(externalId: string | null | undefined): string | null
 }
 
 type StageArgs = {
-  companyId: string;
+  /** Le tableau du prospect : c'est sa source qui porte le réglage Meta. */
+  searchId: string;
   externalId: string | null | undefined;
   /** La clé du statut Gestia (nouveau, qualifie, converti…) : elle devient le nom de l'étape chez Meta. */
   status: string;
@@ -51,17 +52,20 @@ export function sendLeadStage(args: StageArgs): void {
   });
 }
 
-async function deliver({ companyId, externalId, status }: StageArgs): Promise<void> {
-  const datasetId = (process.env.META_CRM_DATASET_ID || '').trim();
-  const token = (process.env.META_CRM_ACCESS_TOKEN || '').trim();
-  if (!datasetId || !token) return;
-
-  const onlyCompany = (process.env.META_CRM_COMPANY_ID || '').trim();
-  if (onlyCompany && onlyCompany !== companyId) return;
-
+async function deliver({ searchId, externalId, status }: StageArgs): Promise<void> {
+  // Le filtre le moins cher d'abord : la plupart des prospects ne viennent pas
+  // de Meta, et n'ont pas à coûter une requête.
   const leadId = metaLeadId(externalId);
   const stage = String(status || '').trim();
-  if (!leadId || !stage) return;
+  if (!leadId || !stage || !searchId) return;
+
+  const source = await (prisma as any).leadInboundWebhook.findUnique({
+    where: { searchId },
+    select: { metaDatasetId: true, metaAccessToken: true },
+  });
+  const datasetId = (source?.metaDatasetId || '').trim();
+  const token = (source?.metaAccessToken || '').trim();
+  if (!datasetId || !token) return;
 
   const version = (process.env.META_GRAPH_API_VERSION || '').trim() || DEFAULT_GRAPH_VERSION;
 

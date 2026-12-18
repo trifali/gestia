@@ -174,6 +174,9 @@ export type LeadIntakeConfig = {
   autoReply: IntakeAutoReply;
   /** Un numéro Telnyx et sa clé existent : c'est tout ce que l'envoi au prospect exige. */
   canAutoReply: boolean;
+  /** Retour des étapes vers Meta : le jeu de données visé, et si un jeton est enregistré (jamais le jeton lui-même). */
+  metaDatasetId: string | null;
+  metaTokenSet: boolean;
 };
 
 export const getLeadIntakeConfig = async (
@@ -220,6 +223,8 @@ export const getLeadIntakeConfig = async (
     canAlertBySms: !!(company?.telnyxPhoneNumber && company?.telnyxApiKey),
     autoReply: normalizeAutoReply(webhook.autoReply),
     canAutoReply: !!(company?.telnyxPhoneNumber && company?.telnyxApiKey),
+    metaDatasetId: webhook.metaDatasetId?.trim() || null,
+    metaTokenSet: !!webhook.metaAccessToken?.trim(),
   };
 };
 
@@ -686,6 +691,55 @@ export const saveLeadIntakeAutoReply = async (
     data: { autoReply: cfg as any },
   });
   return { autoReply: cfg };
+};
+
+const metaCrmSchema = z.object({
+  datasetId: z.string().trim().max(40),
+  accessToken: z.string().trim().max(1000).optional(),
+});
+
+/**
+ * Règle le retour des étapes de ce tableau vers Meta (voir server/metaCrm).
+ *
+ * `datasetId` vide = déconnecter : l'identifiant et le jeton sont effacés
+ * ensemble, un jeton orphelin n'a aucune raison de rester en base.
+ * `accessToken` absent ou vide = garder celui qui est enregistré — l'écran ne le
+ * reçoit jamais, il ne peut donc pas le renvoyer.
+ *
+ * Réservé aux administrateurs, et sans équivalent par lien de partage : un
+ * jeton Meta ne se confie pas à qui n'a pas de compte.
+ */
+export const saveLeadIntakeMetaCrm = async (
+  args: { searchId: string; datasetId: string; accessToken?: string },
+  context: any,
+): Promise<{ metaDatasetId: string | null; metaTokenSet: boolean }> => {
+  const { webhook } = await requireIntake(context, args.searchId, { admin: true });
+
+  const parsed = metaCrmSchema.safeParse({ datasetId: args.datasetId ?? '', accessToken: args.accessToken });
+  if (!parsed.success) throw new HttpError(400, 'Réglage Meta invalide.');
+  const datasetId = parsed.data.datasetId;
+  const newToken = parsed.data.accessToken || '';
+
+  if (!datasetId) {
+    await context.entities.LeadInboundWebhook.update({
+      where: { id: webhook.id },
+      data: { metaDatasetId: null, metaAccessToken: null },
+    });
+    return { metaDatasetId: null, metaTokenSet: false };
+  }
+
+  if (!/^\d{5,25}$/.test(datasetId)) {
+    throw new HttpError(400, "L'identifiant du jeu de données Meta ne contient que des chiffres.");
+  }
+  if (!newToken && !webhook.metaAccessToken) {
+    throw new HttpError(400, "Collez le jeton d'accès généré dans Events Manager.");
+  }
+
+  await context.entities.LeadInboundWebhook.update({
+    where: { id: webhook.id },
+    data: { metaDatasetId: datasetId, ...(newToken && { metaAccessToken: newToken }) },
+  });
+  return { metaDatasetId: datasetId, metaTokenSet: true };
 };
 
 /**

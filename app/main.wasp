@@ -1137,6 +1137,12 @@ action saveLeadIntakeAutoReply {
   fn: import { saveLeadIntakeAutoReply } from "@src/app/leads/intakeOperations",
   entities: [User, Company, LeadSearch, LeadInboundWebhook]
 }
+// Retour des étapes vers Meta, par tableau. Sans équivalent par lien de partage :
+// le jeton ne se règle que depuis un compte administrateur.
+action saveLeadIntakeMetaCrm {
+  fn: import { saveLeadIntakeMetaCrm } from "@src/app/leads/intakeOperations",
+  entities: [User, LeadSearch, LeadInboundWebhook]
+}
 action simulateLeadIntakeCall {
   fn: import { simulateLeadIntakeCall } from "@src/app/leads/intakeOperations",
   entities: [User, LeadSearch, LeadInboundWebhook, LeadInboundEvent]

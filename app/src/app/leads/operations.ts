@@ -395,7 +395,7 @@ export const updateLead: UpdateLead<
 
   // Un vrai changement de colonne s'annonce à Meta (inerte hors prospects Meta).
   if (status !== undefined && status !== lead.status) {
-    sendLeadStage({ companyId, externalId: (lead as any).externalId, status });
+    sendLeadStage({ searchId: lead.searchId, externalId: (lead as any).externalId, status });
   }
 
   // Persist status/notes to ProspectStatus so they survive search deletion
@@ -2465,7 +2465,7 @@ export const updateLeadByToken = async (
   }
   if (fields.status !== undefined && fields.status !== lead.status) {
     sendLeadStage({
-      companyId: lead.search.companyId,
+      searchId: shareToken.searchId,
       externalId: lead.externalId,
       status: fields.status,
     });
