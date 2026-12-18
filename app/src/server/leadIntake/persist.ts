@@ -12,6 +12,7 @@ import {
   humanizeSourceKey,
 } from '../../shared/leadSources';
 import type { MappedLead } from '../../shared/leadIntake';
+import { sendLeadStage } from '../metaCrm';
 
 /**
  * Enregistre au registre les provenances qu'un appel entrant vient d'inventer, et
@@ -137,6 +138,10 @@ export async function insertMappedLead(
       extras: lead.extras ?? [],
     },
   });
+
+  // Première étape du parcours chez Meta : le prospect brut, dans sa colonne
+  // d'arrivée. Meta exige de la recevoir avant toute étape suivante.
+  sendLeadStage({ companyId: args.companyId, externalId: (row as any).externalId, status: args.status });
 
   // Les champs non associés deviennent une note de la fiche — une entrée
   // `LeadNote`, pas la colonne `Lead.notes`.

@@ -14,6 +14,7 @@ import {
 import { normalizeLeadExtras } from '../../shared/leadIntake';
 import { findPlaces } from '../../server/googlePlaces';
 import { archiveLeads, prospectHistory } from '../../server/prospectArchive';
+import { sendLeadStage } from '../../server/metaCrm';
 import { getEmailCapability } from '../company/emailSettings';
 import { getSmsCapability } from '../company/smsSettings';
 import {
@@ -390,6 +391,11 @@ export const updateLead: UpdateLead<
   });
   if (status !== undefined && claim && !(lead as any).assignee) {
     await claimIfUnassigned(context.entities, id, await companyActorName(context.entities, companyId));
+  }
+
+  // Un vrai changement de colonne s'annonce à Meta (inerte hors prospects Meta).
+  if (status !== undefined && status !== lead.status) {
+    sendLeadStage({ companyId, externalId: (lead as any).externalId, status });
   }
 
   // Persist status/notes to ProspectStatus so they survive search deletion
@@ -2456,6 +2462,13 @@ export const updateLeadByToken = async (
   const updated = await context.entities.Lead.update({ where: { id: leadId }, data: updateData });
   if (fields.status !== undefined && !lead.assignee) {
     await claimIfUnassigned(context.entities, leadId, normalizeAssigneeName(claimAs));
+  }
+  if (fields.status !== undefined && fields.status !== lead.status) {
+    sendLeadStage({
+      companyId: lead.search.companyId,
+      externalId: lead.externalId,
+      status: fields.status,
+    });
   }
   return updated;
 };
