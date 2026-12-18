@@ -1924,6 +1924,17 @@ export function ManageStatusesModal({
               </span>
               <div className='w-4 h-4 rounded-full shrink-0' style={{ backgroundColor: c.color }} />
               <span className='flex-1 text-sm font-medium'>{c.label}</span>
+              {(c as any).metaRole && (
+                <span
+                  className='shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white'
+                  style={{ backgroundColor: '#0866FF' }}
+                  title={(c as any).metaRole === 'converted'
+                    ? 'Suivie par Meta comme « client ». Le nom se change librement ; la colonne ne peut pas être supprimée tant qu\'elle est désignée.'
+                    : 'Suivie par Meta comme « bon prospect ». Le nom se change librement ; la colonne ne peut pas être supprimée tant qu\'elle est désignée.'}
+                >
+                  Meta
+                </span>
+              )}
               <span className='text-xs text-muted font-mono bg-canvas px-1.5 py-0.5 rounded'>{c.key}</span>
               {isSystem ? (
                 <>
@@ -1952,9 +1963,15 @@ export function ManageStatusesModal({
                   <IconBtn title='Modifier' onClick={() => startEdit(c)}>
                     <LuPencil size={14} />
                   </IconBtn>
-                  <IconBtn title='Supprimer' variant='danger' onClick={() => setConfirmDeleteId(c.id)}>
-                    <LuTrash2 size={14} />
-                  </IconBtn>
+                  {(c as any).metaRole ? (
+                    <span className='shrink-0 px-1.5' title='Suivie par Meta : désignez une autre colonne avant de la supprimer.'>
+                      <LuLock size={13} className='text-muted' />
+                    </span>
+                  ) : (
+                    <IconBtn title='Supprimer' variant='danger' onClick={() => setConfirmDeleteId(c.id)}>
+                      <LuTrash2 size={14} />
+                    </IconBtn>
+                  )}
                 </>
               ) : null}
             </>

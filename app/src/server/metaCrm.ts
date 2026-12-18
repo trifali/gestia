@@ -1,8 +1,9 @@
 /**
  * Retour des étapes de prospect vers Meta (Conversions API pour CRM).
  *
- * Chaque fois qu'un prospect venu d'un formulaire instantané Meta change de
- * statut dans Gestia, on l'annonce à Meta. C'est ce qui permet à l'objectif
+ * Quand un prospect venu d'un formulaire instantané Meta arrive, puis quand sa
+ * carte atteint la colonne « bon prospect » ou « client » du tableau, on
+ * l'annonce à Meta. Les autres déplacements ne sont pas envoyés. C'est ce qui permet à l'objectif
  * « Prospects de conversion » d'optimiser la diffusion vers les personnes qui
  * deviennent réellement « qualifié » ou « converti », et non vers celles qui
  * remplissent simplement le formulaire.
@@ -43,6 +44,8 @@ type StageArgs = {
   status: string;
   /** La colonne que la carte quitte. Absente à l'arrivée du prospect. */
   previousStatus?: string | null;
+  /** Vrai pour l'envoi fait à la création de la carte : l'étape « nouveau prospect ». */
+  arrival?: boolean;
 };
 
 /**
@@ -54,7 +57,7 @@ export function sendLeadStage(args: StageArgs): void {
   });
 }
 
-async function deliver({ searchId, externalId, status, previousStatus }: StageArgs): Promise<void> {
+async function deliver({ searchId, externalId, status, previousStatus, arrival }: StageArgs): Promise<void> {
   // Le filtre le moins cher d'abord : la plupart des prospects ne viennent pas
   // de Meta, et n'ont pas à coûter une requête.
   const leadId = metaLeadId(externalId);
@@ -91,6 +94,13 @@ async function deliver({ searchId, externalId, status, previousStatus }: StageAr
   // prospects uniques par étape.
   const qualified = (source?.metaQualifiedStatus || '').trim();
   const converted = (source?.metaConvertedStatus || '').trim();
+
+  // Seules trois étapes partent chez Meta : l'arrivée, « bon prospect » et
+  // « client ». Meta n'apprend que du positif — lui annoncer « rappel » ou
+  // « poubelle » ne lui sert à rien et encombre l'entonnoir à configurer dans
+  // Events Manager. Tant qu'aucune colonne n'est désignée, seule l'arrivée part.
+  if (!arrival && stage !== qualified && stage !== converted) return;
+
   const events = [event(stage, now)];
   if (converted && qualified && stage === converted && qualified !== converted && previousStatus !== qualified) {
     events.unshift(event(qualified, now - 1));

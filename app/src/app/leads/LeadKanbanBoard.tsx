@@ -43,6 +43,9 @@ import { UNKNOWN_STATUS_KEY } from '../../shared/leadStatus';
 import { LeadCardInfo, type CardFieldConfig, type LeadSourceOption } from './leads.shared';
 import { useAssignees } from './assignees';
 
+/** Le bleu de Meta : réservé aux colonnes dont Meta suit l'étape (voir server/metaCrm). */
+const META_BLUE = '#0866FF';
+
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export type KanbanMenuItem = {
@@ -515,11 +518,17 @@ function KanbanColumn({
       ref={setNodeRef}
       data-column={config.key}
       aria-label={config.label}
+      // Bleu Meta sur les deux colonnes suivies : déposer une carte ici, c'est
+      // envoyer un signal à Meta, et cela doit se voir avant de lâcher la carte.
+      style={(config as any).metaRole ? { borderTop: `3px solid ${META_BLUE}` } : undefined}
       className={`flex h-full w-[calc(100vw-3rem)] max-w-[360px] shrink-0 snap-start snap-always flex-col rounded-2xl border bg-white transition-colors sm:w-[272px] lg:w-[288px] ${
         isOver ? 'border-accent-300 bg-accent-50/40' : 'border-line'
       }`}
     >
-      <header className='flex shrink-0 items-center gap-2 px-3.5 pb-2 pt-3'>
+      <header
+        className='flex shrink-0 items-center gap-2 rounded-t-2xl px-3.5 pb-2 pt-3'
+        style={(config as any).metaRole ? { backgroundColor: 'rgba(8, 102, 255, 0.07)' } : undefined}
+      >
         {selectionMode && onSelectMany && (
           <ColumnCheckbox ids={ids} selectedIds={selectedIds} onSelectMany={onSelectMany} label={config.label} />
         )}
@@ -530,7 +539,8 @@ function KanbanColumn({
         {(config as any).metaRole && (
           // La colonne compte pour Meta : on le dit ici, là où l'on dépose la carte.
           <span
-            className='shrink-0 rounded-full border border-accent-200 bg-accent-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent-700'
+            className='shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white'
+            style={{ backgroundColor: META_BLUE }}
             title={(config as any).metaRole === 'converted'
               ? 'Meta : client. Déposez ici une vente conclue — Meta apprend à trouver des gens qui achètent.'
               : 'Meta : bon prospect. Déposez ici seulement un intérêt réel — Meta apprend à trouver des gens comme eux, même si la carte repart ensuite.'}
@@ -769,8 +779,14 @@ export function LeadKanbanBoard({
     const next = { ...cols, [from]: cols[from].filter(id => id !== leadId), [to]: [leadId, ...cols[to]] };
     commit(next);
     persist(leadId, from, to, next[to]);
-    const label = refs.current.statusConfigs.find(c => c.key === to)?.label ?? to;
-    toast.success(`Déplacé vers « ${label} »`);
+    const target = refs.current.statusConfigs.find(c => c.key === to);
+    const label = target?.label ?? to;
+    const role = (target as any)?.metaRole as string | undefined;
+    toast.success(
+      role
+        ? `Déplacé vers « ${label} » — annoncé à Meta comme ${role === 'converted' ? 'client' : 'bon prospect'}`
+        : `Déplacé vers « ${label} »`,
+    );
   }
 
   const lastDragEndAt = useRef(0);

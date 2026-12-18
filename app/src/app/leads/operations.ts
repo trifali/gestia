@@ -890,6 +890,26 @@ export const deleteLeadStatusConfig: DeleteLeadStatusConfig<{ id: string }, { id
   if (!config || config.companyId !== companyId) throw new HttpError(404);
   if (config.key === UNKNOWN_STATUS_KEY) throw new HttpError(400, 'Ce statut ne peut pas être supprimé');
 
+  // Une colonne suivie par Meta ne disparaît pas en silence : le tableau
+  // continuerait d'afficher « annoncé à Meta » alors que plus aucune carte ne
+  // pourrait atteindre l'étape. On la renomme librement — c'est la clé, jamais
+  // modifiée, qui part chez Meta — mais pour la supprimer il faut d'abord en
+  // désigner une autre.
+  const tracked = await (prisma as any).leadInboundWebhook.findFirst({
+    where: {
+      companyId,
+      ...(config.searchId && { searchId: config.searchId }),
+      OR: [{ metaQualifiedStatus: config.key }, { metaConvertedStatus: config.key }],
+    },
+    select: { id: true },
+  });
+  if (tracked) {
+    throw new HttpError(
+      400,
+      'Cette colonne est suivie par Meta. Choisissez-en d\'abord une autre dans Source › Retour des statuts vers Meta.',
+    );
+  }
+
   // Les prospects orphelins vont dans « Statut inconnu » — mais seulement ceux
   // que ce statut concernait réellement.
   //

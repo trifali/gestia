@@ -1,5 +1,5 @@
-// Retour des étapes vers Meta : à chaque changement de statut d'un prospect
-// venu d'un formulaire Meta, Gestia prévient Meta (voir server/metaCrm).
+// Retour des étapes vers Meta : l'arrivée d'un prospect venu d'un formulaire Meta,
+// puis son passage en « bon prospect » ou « client », sont annoncés à Meta (voir server/metaCrm).
 //
 // Réglé ici, par tableau, et non dans les paramètres du serveur : un tableau
 // alimente les publicités d'un produit, donc un jeu de données. Le jeton ne
@@ -120,7 +120,7 @@ function MetaPanel({ searchId, isAdmin, datasetId, tokenSet, qualifiedStatus, co
           <LuSend size={16} className={`shrink-0 ${connected ? 'text-accent-700' : 'text-muted'}`} />
           <div className='min-w-0 flex-1'>
             <p className='text-sm text-ink'>
-              {connected ? 'Chaque changement de statut est annoncé à Meta' : 'Rien n\'est envoyé à Meta'}
+              {connected ? 'Les étapes qui comptent sont annoncées à Meta' : 'Rien n\'est envoyé à Meta'}
             </p>
             <p className={`truncate text-xs ${stagesMissing ? 'text-warning' : 'text-muted'}`} title={summary}>{summary}</p>
           </div>
@@ -128,9 +128,9 @@ function MetaPanel({ searchId, isAdmin, datasetId, tokenSet, qualifiedStatus, co
       ) : (
         <div className='space-y-3 rounded-xl border border-line p-3'>
           <p className='text-xs text-muted'>
-            Pour les prospects venus d'un formulaire instantané Meta. À chaque déplacement de carte,
-            Gestia l'annonce à Meta, qui apprend ainsi à montrer vos publicités aux personnes qui
-            ressemblent à vos bons prospects et à vos clients.
+            Pour les prospects venus d'un formulaire instantané Meta. Gestia annonce à Meta l'arrivée
+            de chaque prospect, puis le moment où il devient un bon prospect ou un client. Meta apprend
+            ainsi à montrer vos publicités aux personnes qui leur ressemblent.
           </p>
 
           {/* ── Connexion ── */}
@@ -209,8 +209,8 @@ function MetaPanel({ searchId, isAdmin, datasetId, tokenSet, qualifiedStatus, co
                 <p className='text-sm font-medium text-ink'>Les deux colonnes qui comptent pour Meta</p>
                 <p className='text-xs text-muted'>
                   Meta n'apprend que du positif : on lui indique qui est un bon prospect et qui est
-                  devenu client. Toutes les autres colonnes — rappel, sans réponse, poubelle — sont
-                  simplement des prospects qui n'y sont pas arrivés.
+                  devenu client. Les autres colonnes — rappel, sans réponse, poubelle — ne lui sont pas
+                  envoyées.
                 </p>
               </div>
 
@@ -246,28 +246,49 @@ function MetaPanel({ searchId, isAdmin, datasetId, tokenSet, qualifiedStatus, co
               </div>
 
               <div className='rounded-xl bg-canvas-100 p-3 text-xs text-ink-700'>
-                <p className='mb-1.5 font-medium text-ink'>Comment déplacer les cartes</p>
+                <p className='mb-1.5 font-medium text-ink'>Les trois étapes que Meta étudie</p>
+                <ol className='list-decimal space-y-1 pl-4'>
+                  <li>
+                    <strong>Nouveau prospect</strong> — envoyé tout seul à l'arrivée de la carte. C'est
+                    le point de départ : Meta mesure combien vont plus loin.
+                  </li>
+                  <li>
+                    <strong style={{ color: '#0866FF' }}>{qualifiedLabel ?? 'Bon prospect'}</strong> — la
+                    cible. Meta cherche des personnes qui ressemblent à celles qui arrivent ici.
+                  </li>
+                  <li>
+                    <strong style={{ color: '#0866FF' }}>{convertedLabel ?? 'Client'}</strong> — la vente
+                    conclue. Elle compte aussi, et renforce le signal.
+                  </li>
+                </ol>
+                <p className='mt-2'>
+                  <strong>Jamais envoyées :</strong> toutes les autres colonnes (rappel, sans réponse,
+                  poubelle…). Déplacez-y les cartes librement : pour Meta, une carte qui y reste est
+                  simplement un prospect qui n'a pas atteint l'étape 2.
+                </p>
+
+                <p className='mb-1.5 mt-3 font-medium text-ink'>Trois règles pour déplacer les cartes</p>
                 <ul className='list-disc space-y-1 pl-4'>
                   <li>
-                    <strong>{qualifiedLabel ?? 'Bon prospect'}</strong> : seulement quand l'intérêt est réel.
-                    Meta retient qu'un prospect y est passé, même si la carte finit plus tard à la
-                    poubelle. Un « peut-être, rappelez-moi dans quelques mois » va dans une colonne
-                    de rappel, pas ici.
+                    Meta n'apprend que du positif : impossible de lui dire « celui-ci était mauvais ».
                   </li>
                   <li>
-                    <strong>{convertedLabel ?? 'Client'}</strong> : quand la vente est conclue. Si la
-                    carte n'est jamais passée par {qualifiedLabel ? `« ${qualifiedLabel} »` : 'la colonne « bon prospect »'},
-                    Gestia annonce cette étape à Meta pour vous.
+                    Une carte passée par <strong>{qualifiedLabel ?? 'Bon prospect'}</strong> reste comptée
+                    comme bonne, même si elle finit à la poubelle. N'y déposez donc qu'un intérêt réel :
+                    un « rappelez-moi dans quelques mois » va dans une colonne de rappel.
                   </li>
                   <li>
-                    <strong>Toutes les autres colonnes</strong> : déplacez librement. Meta comprend
-                    qu'un prospect jamais qualifié n'était pas le bon.
-                  </li>
-                  <li>
-                    Les colonnes concernées portent une pastille <strong>Meta</strong> sur le tableau.
-                    Seuls les prospects venus du formulaire Meta sont annoncés.
+                    Une vente au premier appel ? Déposez la carte directement dans{' '}
+                    <strong>{convertedLabel ?? 'Client'}</strong> : Gestia annonce l'étape 2 à Meta pour vous.
                   </li>
                 </ul>
+
+                <p className='mt-3'>
+                  Sur le tableau, ces deux colonnes sont en <strong style={{ color: '#0866FF' }}>bleu</strong>{' '}
+                  avec une pastille <strong>Meta</strong>. Leur nom se change librement ; elles ne peuvent pas
+                  être supprimées tant qu'elles sont désignées ici. Seuls les prospects venus du formulaire
+                  Meta sont annoncés.
+                </p>
               </div>
             </div>
           )}
