@@ -777,27 +777,47 @@ export const resetLeadCardFields = async (
  * `searchId`, ce qui suffit au client pour savoir s'il regarde une surcharge.
  */
 /**
- * Marque les deux colonnes que Meta regarde (voir server/metaCrm) : `metaRole`
- * vaut `qualified` ou `converted` sur ces statuts, et n'existe pas ailleurs.
- * Le tableau s'en sert pour le dire dans l'en-tête de colonne, là où l'on
- * déplace les cartes — pas seulement au fond d'un panneau de réglages.
+ * Marque les colonnes dont Meta suit l'étape (voir server/metaCrm) : `metaRole`
+ * vaut `arrival`, `qualified` ou `converted` sur ces statuts, et n'existe pas
+ * ailleurs. Le tableau s'en sert pour les peindre en bleu là où l'on déplace
+ * les cartes, et l'éditeur de statuts pour les verrouiller.
+ *
+ * `arrival` est la première colonne : c'est sous sa clé que part l'arrivée de
+ * chaque prospect. Y déposer une carte n'envoie rien, mais la colonne fait
+ * partie de ce que Meta étudie — la renommer ne change rien, la supprimer
+ * changerait le nom de l'étape en cours de route.
  *
  * Seulement quand le retour vers Meta est branché : un rôle affiché sur un
- * tableau qui n'envoie rien serait une promesse fausse. `prisma` directement :
- * cette décoration ne doit pas obliger chaque requête de statuts à déclarer la
- * source du tableau parmi ses entités.
+ * tableau qui n'envoie rien serait une promesse fausse. Avec `searchId`, c'est
+ * la source de ce tableau qui décide ; sans, ce sont toutes les sources
+ * branchées de l'entreprise — l'éditeur des statuts d'entreprise doit
+ * verrouiller une colonne qu'un de ses tableaux fait suivre par Meta.
+ * `prisma` directement : cette décoration ne doit pas obliger chaque requête de
+ * statuts à déclarer la source du tableau parmi ses entités.
  */
-async function withMetaRoles<T extends { key: string }>(configs: T[], searchId?: string | null): Promise<T[]> {
-  if (!searchId) return configs;
-  const source = await (prisma as any).leadInboundWebhook.findUnique({
-    where: { searchId },
-    select: { metaDatasetId: true, metaAccessToken: true, metaQualifiedStatus: true, metaConvertedStatus: true },
+async function withMetaRoles<T extends { key: string }>(
+  configs: T[],
+  companyId: string,
+  searchId?: string | null,
+): Promise<T[]> {
+  const sources: any[] = await (prisma as any).leadInboundWebhook.findMany({
+    where: {
+      companyId,
+      ...(searchId && { searchId }),
+      metaDatasetId: { not: null },
+      metaAccessToken: { not: null },
+    },
+    select: { metaQualifiedStatus: true, metaConvertedStatus: true },
   });
-  if (!source?.metaDatasetId || !source?.metaAccessToken) return configs;
+  if (sources.length === 0) return configs;
+  const converted = new Set(sources.map(s => s.metaConvertedStatus).filter(Boolean));
+  const qualified = new Set(sources.map(s => s.metaQualifiedStatus).filter(Boolean));
+  const arrival = configs.find(c => c.key !== UNKNOWN_STATUS_KEY)?.key;
   return configs.map(c =>
-    c.key === source.metaConvertedStatus ? { ...c, metaRole: 'converted' }
-      : c.key === source.metaQualifiedStatus ? { ...c, metaRole: 'qualified' }
-        : c,
+    converted.has(c.key) ? { ...c, metaRole: 'converted' }
+      : qualified.has(c.key) ? { ...c, metaRole: 'qualified' }
+        : c.key === arrival ? { ...c, metaRole: 'arrival' }
+          : c,
   );
 }
 
@@ -818,7 +838,7 @@ export const getLeadStatusConfigs: GetLeadStatusConfigs<
 
   const configs = await effectiveStatusConfigs(context.entities, companyId, searchId);
   // Always append the virtual unknown column at the end
-  return [...(await withMetaRoles(configs, searchId)), VIRTUAL_UNKNOWN];
+  return [...(await withMetaRoles(configs, companyId, searchId)), VIRTUAL_UNKNOWN];
 };
 
 export const createLeadStatusConfig: CreateLeadStatusConfig<
@@ -903,7 +923,12 @@ export const deleteLeadStatusConfig: DeleteLeadStatusConfig<{ id: string }, { id
     },
     select: { id: true },
   });
-  if (tracked) {
+  const arrivalTracked = !tracked && (await withMetaRoles(
+    await effectiveStatusConfigs(context.entities, companyId, config.searchId),
+    companyId,
+    config.searchId,
+  )).some((c: any) => c.key === config.key && c.metaRole === 'arrival');
+  if (tracked || arrivalTracked) {
     throw new HttpError(
       400,
       'Cette colonne est suivie par Meta. Choisissez-en d\'abord une autre dans Source › Retour des statuts vers Meta.',
@@ -2390,6 +2415,7 @@ export const getLeadSearchByToken = async (
   // lien doit voir exactement les colonnes que voit son patron.
   const statusConfigs = await withMetaRoles(
     await effectiveStatusConfigs(context.entities, search.companyId, search.id),
+    search.companyId,
     search.id,
   );
 

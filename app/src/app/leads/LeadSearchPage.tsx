@@ -1878,7 +1878,10 @@ export function ManageStatusesModal({
 
       <div className='space-y-2'>
       {ordered.map((c, index) => {
-        const isSystem = c.key === 'nouveau' || c.key === 'qualifie';
+        // Une colonne suivie par Meta se verrouille comme un statut système : son
+        // nom, sa place et son existence font partie de ce que Meta étudie.
+        const metaRole = (c as any).metaRole as string | undefined;
+        const isSystem = c.key === 'nouveau' || c.key === 'qualifie' || !!metaRole;
         return (
         <div
           key={c.id}
@@ -1928,9 +1931,9 @@ export function ManageStatusesModal({
                 <span
                   className='shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white'
                   style={{ backgroundColor: '#0866FF' }}
-                  title={(c as any).metaRole === 'converted'
-                    ? 'Suivie par Meta comme « client ». Le nom se change librement ; la colonne ne peut pas être supprimée tant qu\'elle est désignée.'
-                    : 'Suivie par Meta comme « bon prospect ». Le nom se change librement ; la colonne ne peut pas être supprimée tant qu\'elle est désignée.'}
+                  title={`Suivie par Meta comme « ${
+                    metaRole === 'converted' ? 'client' : metaRole === 'qualified' ? 'bon prospect' : 'nouveau prospect'
+                  } ». Verrouillée tant que le retour vers Meta est branché sur ce rôle (Source › Retour des statuts vers Meta).`}
                 >
                   Meta
                 </span>

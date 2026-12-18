@@ -543,7 +543,9 @@ function KanbanColumn({
             style={{ backgroundColor: META_BLUE }}
             title={(config as any).metaRole === 'converted'
               ? 'Meta : client. Déposez ici une vente conclue — Meta apprend à trouver des gens qui achètent.'
-              : 'Meta : bon prospect. Déposez ici seulement un intérêt réel — Meta apprend à trouver des gens comme eux, même si la carte repart ensuite.'}
+              : (config as any).metaRole === 'qualified'
+                ? 'Meta : bon prospect. Déposez ici seulement un intérêt réel — Meta apprend à trouver des gens comme eux, même si la carte repart ensuite.'
+                : 'Meta : nouveau prospect. L\'arrivée de chaque carte est annoncée à Meta toute seule ; y redéposer une carte n\'envoie rien.'}
           >
             Meta
           </span>
@@ -783,7 +785,7 @@ export function LeadKanbanBoard({
     const label = target?.label ?? to;
     const role = (target as any)?.metaRole as string | undefined;
     toast.success(
-      role
+      role === 'converted' || role === 'qualified'
         ? `Déplacé vers « ${label} » — annoncé à Meta comme ${role === 'converted' ? 'client' : 'bon prospect'}`
         : `Déplacé vers « ${label} »`,
     );

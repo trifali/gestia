@@ -347,10 +347,10 @@ function MetaPanel({ searchId, isAdmin, datasetId, tokenSet, qualifiedStatus, co
                 </ul>
 
                 <p className='mt-3'>
-                  Sur le tableau, ces deux colonnes sont en <strong style={{ color: '#0866FF' }}>bleu</strong>{' '}
-                  avec une pastille <strong>Meta</strong>. Leur nom se change librement ; elles ne peuvent pas
-                  être supprimées tant qu'elles sont désignées ici. Seuls les prospects venus du formulaire
-                  Meta sont annoncés.
+                  Sur le tableau, ces trois colonnes sont en <strong style={{ color: '#0866FF' }}>bleu</strong>{' '}
+                  avec une pastille <strong>Meta</strong>, et verrouillées dans « Statuts » tant qu'elles
+                  jouent ce rôle : ni renommées, ni déplacées, ni supprimées. Seuls les prospects venus du
+                  formulaire Meta sont annoncés.
                 </p>
               </div>
             </div>
