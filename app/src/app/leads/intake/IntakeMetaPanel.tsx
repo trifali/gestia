@@ -102,6 +102,10 @@ export function IntakeMetaPanel({
             <input
               type='text'
               inputMode='numeric'
+              name='meta-dataset-id'
+              autoComplete='off'
+              data-1p-ignore
+              data-lpignore='true'
               className='input font-mono text-sm'
               placeholder='1234567890123456'
               value={draftId}
@@ -114,7 +118,13 @@ export function IntakeMetaPanel({
             <label className='label'>Jeton d'accès</label>
             <input
               type='password'
-              autoComplete='off'
+              name='meta-access-token'
+              // `new-password` et non `off` : un champ texte suivi d'un mot de passe
+              // ressemble à une connexion, et le navigateur y verse sinon le
+              // courriel et le mot de passe enregistrés pour Gestia.
+              autoComplete='new-password'
+              data-1p-ignore
+              data-lpignore='true'
               className='input font-mono text-sm'
               placeholder={tokenSet ? 'Enregistré — laissez vide pour le garder' : 'Collez le jeton généré dans Events Manager'}
               value={draftToken}
