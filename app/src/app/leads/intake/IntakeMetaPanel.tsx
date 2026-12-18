@@ -346,6 +346,37 @@ function MetaPanel({ searchId, isAdmin, datasetId, tokenSet, qualifiedStatus, co
                   </li>
                 </ul>
 
+                <p className='mb-1.5 mt-3 font-medium text-ink'>Ce qui part chez Meta, déplacement par déplacement</p>
+                <table className='w-full text-left'>
+                  <tbody className='[&_td]:border-t [&_td]:border-line [&_td]:py-1 [&_td]:pr-3 [&_td]:align-top'>
+                    <tr>
+                      <td>Un prospect arrive du formulaire</td>
+                      <td><strong>Nouveau prospect</strong>, tout seul, une seule fois</td>
+                    </tr>
+                    <tr>
+                      <td>Carte déposée dans <strong>{qualifiedLabel ?? 'Bon prospect'}</strong></td>
+                      <td><strong>Bon prospect</strong></td>
+                    </tr>
+                    <tr>
+                      <td>Carte déposée dans <strong>{convertedLabel ?? 'Client'}</strong></td>
+                      <td><strong>Client</strong> (et « bon prospect » juste avant, si l'étape avait été sautée)</td>
+                    </tr>
+                    <tr>
+                      <td>Carte ramenée dans la première colonne, ou déposée dans n'importe quelle autre</td>
+                      <td>Rien</td>
+                    </tr>
+                    <tr>
+                      <td>Carte qui quitte <strong>{qualifiedLabel ?? 'Bon prospect'}</strong></td>
+                      <td>Rien — Meta continue de la compter comme bon prospect</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <p className='mt-2'>
+                  Quand un envoi part vraiment et que Meta l'accepte, un message{' '}
+                  <strong style={{ color: '#0866FF' }}>« Envoyé à Meta »</strong> s'affiche en bas de l'écran.
+                  Pas de message, pas d'envoi : c'est le cas d'un prospect saisi à la main, par exemple.
+                </p>
+
                 <p className='mt-3'>
                   Sur le tableau, ces trois colonnes sont en <strong style={{ color: '#0866FF' }}>bleu</strong>{' '}
                   avec une pastille <strong>Meta</strong>, et verrouillées dans « Statuts » tant qu'elles

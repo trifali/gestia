@@ -783,12 +783,9 @@ export function LeadKanbanBoard({
     persist(leadId, from, to, next[to]);
     const target = refs.current.statusConfigs.find(c => c.key === to);
     const label = target?.label ?? to;
-    const role = (target as any)?.metaRole as string | undefined;
-    toast.success(
-      role === 'converted' || role === 'qualified'
-        ? `Déplacé vers « ${label} » — annoncé à Meta comme ${role === 'converted' ? 'client' : 'bon prospect'}`
-        : `Déplacé vers « ${label} »`,
-    );
+    // Rien sur Meta ici : ce message part avant la réponse du serveur. Celui
+    // qui dit « envoyé à Meta » attend qu'elle soit vraie (voir metaToast).
+    toast.success(`Déplacé vers « ${label} »`);
   }
 
   const lastDragEndAt = useRef(0);

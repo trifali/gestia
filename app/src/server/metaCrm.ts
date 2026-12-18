@@ -57,6 +57,41 @@ export function sendLeadStage(args: StageArgs): void {
   });
 }
 
+/** Ce qu'un déplacement de carte a donné chez Meta. Absent quand rien n'est parti. */
+export type MetaSendResult = {
+  status: 'accepted' | 'refused';
+  /** L'étape annoncée : bon prospect, ou client. */
+  stage: 'qualified' | 'converted';
+  /** La raison donnée par Meta, quand il refuse. */
+  error?: string;
+};
+
+/**
+ * Annonce le déplacement d'une carte à Meta et **attend la réponse**, pour que
+ * l'écran puisse dire « envoyé à Meta » seulement quand c'est vrai — et jamais
+ * pour un prospect saisi à la main ou une colonne que Meta ne suit pas.
+ *
+ * Rend `null` quand rien n'avait à partir. Ne lève jamais : un déplacement de
+ * carte ne doit pas échouer à cause de Meta. L'attente est bornée par le délai
+ * de l'appel, et ne concerne que les prospects Meta déposés dans une colonne
+ * suivie — tous les autres déplacements reviennent sans avoir rien attendu.
+ */
+export async function reportLeadMove(args: StageArgs): Promise<MetaSendResult | null> {
+  try {
+    const error = await deliver(args);
+    if (error === undefined) return null;
+    const source = await (prisma as any).leadInboundWebhook.findUnique({
+      where: { searchId: args.searchId },
+      select: { metaConvertedStatus: true },
+    });
+    const stage = args.status === source?.metaConvertedStatus ? 'converted' : 'qualified';
+    return error === null ? { status: 'accepted', stage } : { status: 'refused', stage, error };
+  } catch (err) {
+    console.error('[metaCrm] envoi de l’étape impossible', err);
+    return null;
+  }
+}
+
 /**
  * Envoie, et rend ce qu'il s'est passé : `undefined` si rien n'avait à partir,
  * `null` si Meta a accepté, sinon la raison du refus.

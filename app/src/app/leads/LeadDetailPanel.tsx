@@ -6,6 +6,7 @@
  */
 
 import { useState, useEffect, useRef } from 'react';
+import { announceMetaSend } from './metaToast';
 import toast from 'react-hot-toast';
 import {
   useQuery,
@@ -743,7 +744,7 @@ export function LeadDetailPanel({
       stateChips={l => leadStateChips(l, { smsCanSend, isClient: existingClientNames.has(l.name.toLowerCase()), notes: false })}
       onClose={handleClose}
       onStatus={async (l, key) => {
-        await updateLead({ id: l.id, status: key, claim: true });
+        announceMetaSend(await updateLead({ id: l.id, status: key, claim: true }));
         onRefetch();
       }}
       onSource={async (l, source) => {

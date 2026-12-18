@@ -14,7 +14,7 @@ import {
 import { normalizeLeadExtras } from '../../shared/leadIntake';
 import { findPlaces } from '../../server/googlePlaces';
 import { archiveLeads, prospectHistory } from '../../server/prospectArchive';
-import { sendLeadStage } from '../../server/metaCrm';
+import { reportLeadMove } from '../../server/metaCrm';
 import { getEmailCapability } from '../company/emailSettings';
 import { getSmsCapability } from '../company/smsSettings';
 import {
@@ -394,9 +394,11 @@ export const updateLead: UpdateLead<
   }
 
   // Un vrai changement de colonne s'annonce à Meta (inerte hors prospects Meta).
-  if (status !== undefined && status !== lead.status) {
-    sendLeadStage({ searchId: lead.searchId, externalId: (lead as any).externalId, status, previousStatus: lead.status });
-  }
+  // Le résultat voyage avec la carte : c'est lui qui autorise l'écran à dire
+  // « envoyé à Meta ».
+  const metaSend = status !== undefined && status !== lead.status
+    ? await reportLeadMove({ searchId: lead.searchId, externalId: (lead as any).externalId, status, previousStatus: lead.status })
+    : null;
 
   // Persist status/notes to ProspectStatus so they survive search deletion
   if ((status !== undefined || notes !== undefined) && lead.placeId) {
@@ -412,7 +414,7 @@ export const updateLead: UpdateLead<
     });
   }
 
-  return updated;
+  return (metaSend ? { ...updated, metaSend } : updated) as Lead;
 };
 
 // ─── Manual card order inside a kanban column ────────────────────────────────
@@ -2533,15 +2535,15 @@ export const updateLeadByToken = async (
   if (fields.status !== undefined && !lead.assignee) {
     await claimIfUnassigned(context.entities, leadId, normalizeAssigneeName(claimAs));
   }
-  if (fields.status !== undefined && fields.status !== lead.status) {
-    sendLeadStage({
-      searchId: shareToken.searchId,
-      externalId: lead.externalId,
-      status: fields.status,
-      previousStatus: lead.status,
-    });
-  }
-  return updated;
+  const metaSend = fields.status !== undefined && fields.status !== lead.status
+    ? await reportLeadMove({
+        searchId: shareToken.searchId,
+        externalId: lead.externalId,
+        status: fields.status,
+        previousStatus: lead.status,
+      })
+    : null;
+  return metaSend ? { ...updated, metaSend } : updated;
 };
 
 /**

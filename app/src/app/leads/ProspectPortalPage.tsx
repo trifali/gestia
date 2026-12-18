@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import toast from 'react-hot-toast';
+import { announceMetaSend } from './metaToast';
 import {
   useQuery,
   // @ts-ignore
@@ -284,7 +285,7 @@ function PortalDetailPanel({
         onClose();
       }}
       onStatus={async (l, status) => {
-        await (updateLeadByToken as any)({ token, leadId: l.id, status, claimAs: me });
+        announceMetaSend(await (updateLeadByToken as any)({ token, leadId: l.id, status, claimAs: me }));
         onRefetch();
       }}
       onSource={async (l, source) => {
@@ -618,10 +619,10 @@ function PortalBoard({ token }: { token: string }) {
   // Un geste sur une carte (glisser, menu) la prend si elle est libre, au nom de
   // cet appareil ; un déplacement groupé range sans rien prendre.
   async function updateStatus(leadId: string, newStatus: string) {
-    await (updateLeadByToken as any)({ token: token!, leadId, status: newStatus, claimAs: assignees?.me ?? undefined });
+    announceMetaSend(await (updateLeadByToken as any)({ token: token!, leadId, status: newStatus, claimAs: assignees?.me ?? undefined }));
   }
   async function moveOnly(leadId: string, newStatus: string) {
-    await (updateLeadByToken as any)({ token: token!, leadId, status: newStatus });
+    announceMetaSend(await (updateLeadByToken as any)({ token: token!, leadId, status: newStatus }));
   }
 
   async function reorder(status: string, orderedIds: string[]) {

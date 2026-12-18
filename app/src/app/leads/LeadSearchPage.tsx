@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { useSearchParams, useNavigate } from 'react-router';
 import toast from 'react-hot-toast';
+import { announceMetaSend } from './metaToast';
 
 import {
   useQuery,
@@ -3504,7 +3505,7 @@ function LeadsKanban({
   // Glisser une carte ou la déplacer par son menu : un geste sur une carte, qui
   // la prend si elle est libre. Le déplacement groupé passe par `bulkMove`.
   async function updateStatus(leadId: string, newStatus: string) {
-    await updateLead({ id: leadId, status: newStatus, claim: true });
+    announceMetaSend(await updateLead({ id: leadId, status: newStatus, claim: true }));
   }
   async function reorder(status: string, orderedIds: string[]) {
     await (reorderLeads as any)({ searchId, status, orderedIds });
@@ -3587,7 +3588,22 @@ function LeadsKanban({
     setMoveOverride({ ids: idSet, status });
     const toastId = toast.loading(`Déplacement vers « ${label} »…`);
     const movers = leads.filter(l => idSet.has(l.id) && (l as any).status !== status);
-    const failures = await runBulk(movers, lead => updateLead({ id: lead.id, status }), { concurrency: 4 });
+    // Un déplacement groupé peut annoncer plusieurs cartes à Meta : un seul
+    // message pour le lot, avec le compte de ce qui est réellement parti.
+    let metaAccepted = 0;
+    let metaRefused: string | null = null;
+    const failures = await runBulk(movers, async lead => {
+      const send = ((await updateLead({ id: lead.id, status })) as any)?.metaSend;
+      if (send?.status === 'accepted') metaAccepted++;
+      else if (send?.status === 'refused') metaRefused = send.error ?? 'raison inconnue';
+    }, { concurrency: 4 });
+    if (metaAccepted > 0) {
+      toast.success(`Envoyé à Meta : ${metaAccepted} prospect${metaAccepted > 1 ? 's' : ''}`, {
+        style: { borderLeft: '4px solid #0866FF' },
+        iconTheme: { primary: '#0866FF', secondary: '#fff' },
+      });
+    }
+    if (metaRefused) toast.error(`Meta a refusé un envoi : ${metaRefused}`, { duration: 8000 });
     const failedIds = new Set(failures.map(f => f.lead.id));
     try {
       const existing = leads.filter(l => (l as any).status === status && !idSet.has(l.id)).map(l => l.id);
