@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { requireAdmin } from '../../server/tenant';
 import { formatPhoneDisplay, toE164 } from '../../shared/phone';
 import { effectiveStatusConfigs, resolveIntakeStatus, viaShareLink } from './operations';
+import { testMetaConnection } from '../../server/metaCrm';
 import { insertMappedLead, registerLeadSources } from '../../server/leadIntake/persist';
 import {
   applyMapping,
@@ -180,6 +181,9 @@ export type LeadIntakeConfig = {
   /** Les colonnes « bon prospect » et « client » pour Meta : des clés de statut du tableau. */
   metaQualifiedStatus: string | null;
   metaConvertedStatus: string | null;
+  /** Dernier envoi à Meta : quand, et la réponse de Meta s'il a été refusé. */
+  metaLastSentAt: Date | null;
+  metaLastError: string | null;
 };
 
 export const getLeadIntakeConfig = async (
@@ -230,6 +234,8 @@ export const getLeadIntakeConfig = async (
     metaTokenSet: !!webhook.metaAccessToken?.trim(),
     metaQualifiedStatus: webhook.metaQualifiedStatus || null,
     metaConvertedStatus: webhook.metaConvertedStatus || null,
+    metaLastSentAt: webhook.metaLastSentAt ?? null,
+    metaLastError: webhook.metaLastError ?? null,
   };
 };
 
@@ -745,6 +751,21 @@ export const saveLeadIntakeMetaCrm = async (
     data: { metaDatasetId: datasetId, ...(newToken && { metaAccessToken: newToken }) },
   });
   return { metaDatasetId: datasetId, metaTokenSet: true };
+};
+
+/**
+ * Interroge Meta avec le jeu de données et le jeton enregistrés, sans rien
+ * envoyer. Répond en clair : ce que Meta dit, pas un code.
+ */
+export const testLeadIntakeMetaCrm = async (
+  { searchId }: { searchId: string },
+  context: any,
+): Promise<{ ok: boolean; message: string }> => {
+  const { webhook } = await requireIntake(context, searchId, { admin: true });
+  if (!webhook.metaDatasetId || !webhook.metaAccessToken) {
+    return { ok: false, message: "Enregistrez d'abord l'identifiant et le jeton." };
+  }
+  return testMetaConnection(webhook.metaDatasetId, webhook.metaAccessToken);
 };
 
 /**

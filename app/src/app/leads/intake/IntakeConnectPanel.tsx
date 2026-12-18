@@ -66,6 +66,8 @@ export function IntakeConnectPanel({
   metaTokenSet,
   metaQualifiedStatus,
   metaConvertedStatus,
+  metaLastSentAt,
+  metaLastError,
 }: {
   searchId: string;
   url: string;
@@ -95,6 +97,8 @@ export function IntakeConnectPanel({
   metaTokenSet: boolean;
   metaQualifiedStatus: string | null;
   metaConvertedStatus: string | null;
+  metaLastSentAt: Date | string | null;
+  metaLastError: string | null;
 }) {
   const [secret, setSecret] = useState<string | null>(null);
   const [revealing, setRevealing] = useState(false);
@@ -224,6 +228,8 @@ export function IntakeConnectPanel({
         tokenSet={metaTokenSet}
         qualifiedStatus={metaQualifiedStatus}
         convertedStatus={metaConvertedStatus}
+        lastSentAt={metaLastSentAt}
+        lastError={metaLastError}
         onSaved={onAlertsChanged}
       />
 

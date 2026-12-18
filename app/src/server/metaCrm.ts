@@ -108,18 +108,59 @@ async function deliver({ searchId, externalId, status, previousStatus, arrival }
 
   const body = JSON.stringify({ data: events }).split('"__LEAD_ID__"').join(leadId);
 
-  const res = await fetch(
-    `https://graph.facebook.com/${version}/${encodeURIComponent(datasetId)}/events`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body,
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    },
-  );
+  // Le résultat s'écrit sur la source du tableau : c'est ce que le panneau
+  // « Retour des statuts vers Meta » affiche, pour qu'un refus se voie sans
+  // ouvrir le journal du serveur.
+  let error: string | null = null;
+  try {
+    const res = await fetch(
+      `https://graph.facebook.com/${version}/${encodeURIComponent(datasetId)}/events`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body,
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      },
+    );
+    if (!res.ok) error = await describeMetaError(res);
+  } catch (err: any) {
+    error = `Meta injoignable : ${err?.message ?? 'erreur réseau'}`;
+  }
 
-  if (!res.ok) {
-    const text = await res.text().catch(() => '');
-    console.error(`[metaCrm] Meta a refusé l’étape « ${stage} » (${res.status}) : ${text.slice(0, 500)}`);
+  if (error) console.error(`[metaCrm] Meta a refusé l’étape « ${stage} » : ${error}`);
+  await (prisma as any).leadInboundWebhook
+    .update({ where: { searchId }, data: { metaLastSentAt: new Date(), metaLastError: error } })
+    .catch(() => undefined);
+}
+
+/** La raison donnée par Meta, lisible : son message d'erreur s'il y en a un, sinon le code HTTP. */
+async function describeMetaError(res: Response): Promise<string> {
+  const text = await res.text().catch(() => '');
+  try {
+    const err = JSON.parse(text)?.error;
+    const detail = [err?.error_user_msg, err?.message].filter(Boolean)[0];
+    if (detail) return `${detail} (code ${err?.code ?? res.status})`.slice(0, 500);
+  } catch {
+    // Réponse non JSON : on garde le texte brut ci-dessous.
+  }
+  return `HTTP ${res.status} ${text}`.trim().slice(0, 500);
+}
+
+/**
+ * Vérifie le jeu de données et le jeton auprès de Meta, sans rien envoyer :
+ * une simple lecture du jeu de données. Sert au bouton « Tester la connexion ».
+ */
+export async function testMetaConnection(datasetId: string, token: string): Promise<{ ok: boolean; message: string }> {
+  const version = (process.env.META_GRAPH_API_VERSION || '').trim() || DEFAULT_GRAPH_VERSION;
+  try {
+    const res = await fetch(
+      `https://graph.facebook.com/${version}/${encodeURIComponent(datasetId)}?fields=id,name`,
+      { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(TIMEOUT_MS) },
+    );
+    if (!res.ok) return { ok: false, message: await describeMetaError(res) };
+    const data: any = await res.json().catch(() => ({}));
+    return { ok: true, message: data?.name ? `Connecté au jeu de données « ${data.name} ».` : 'Connexion réussie.' };
+  } catch (err: any) {
+    return { ok: false, message: `Meta injoignable : ${err?.message ?? 'erreur réseau'}` };
   }
 }

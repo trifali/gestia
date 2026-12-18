@@ -258,6 +258,8 @@ export function IntakePanel({
           metaTokenSet={!!cfg.metaTokenSet}
           metaQualifiedStatus={cfg.metaQualifiedStatus ?? null}
           metaConvertedStatus={cfg.metaConvertedStatus ?? null}
+          metaLastSentAt={cfg.metaLastSentAt ?? null}
+          metaLastError={cfg.metaLastError ?? null}
           onSimulated={async () => {
             await refetchSample();
             setListening(false);

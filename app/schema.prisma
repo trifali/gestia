@@ -1246,6 +1246,11 @@ model LeadInboundWebhook {
   // carte saute directement à « converti » (Meta veut les étapes dans l'ordre).
   metaQualifiedStatus String?
   metaConvertedStatus String?
+  // Résultat du dernier envoi à Meta, pour le dire à l'écran : sans cela un
+  // jeton refusé ne se voit que dans le journal du serveur. `metaLastError` est
+  // la réponse de Meta telle quelle, null quand le dernier envoi a réussi.
+  metaLastSentAt DateTime?
+  metaLastError  String?
 
   events LeadInboundEvent[]
 
