@@ -145,22 +145,3 @@ async function describeMetaError(res: Response): Promise<string> {
   }
   return `HTTP ${res.status} ${text}`.trim().slice(0, 500);
 }
-
-/**
- * Vérifie le jeu de données et le jeton auprès de Meta, sans rien envoyer :
- * une simple lecture du jeu de données. Sert au bouton « Tester la connexion ».
- */
-export async function testMetaConnection(datasetId: string, token: string): Promise<{ ok: boolean; message: string }> {
-  const version = (process.env.META_GRAPH_API_VERSION || '').trim() || DEFAULT_GRAPH_VERSION;
-  try {
-    const res = await fetch(
-      `https://graph.facebook.com/${version}/${encodeURIComponent(datasetId)}?fields=id,name`,
-      { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(TIMEOUT_MS) },
-    );
-    if (!res.ok) return { ok: false, message: await describeMetaError(res) };
-    const data: any = await res.json().catch(() => ({}));
-    return { ok: true, message: data?.name ? `Connecté au jeu de données « ${data.name} ».` : 'Connexion réussie.' };
-  } catch (err: any) {
-    return { ok: false, message: `Meta injoignable : ${err?.message ?? 'erreur réseau'}` };
-  }
-}

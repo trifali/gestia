@@ -14,7 +14,6 @@ import { z } from 'zod';
 import { requireAdmin } from '../../server/tenant';
 import { formatPhoneDisplay, toE164 } from '../../shared/phone';
 import { effectiveStatusConfigs, resolveIntakeStatus, viaShareLink } from './operations';
-import { testMetaConnection } from '../../server/metaCrm';
 import { insertMappedLead, registerLeadSources } from '../../server/leadIntake/persist';
 import {
   applyMapping,
@@ -751,21 +750,6 @@ export const saveLeadIntakeMetaCrm = async (
     data: { metaDatasetId: datasetId, ...(newToken && { metaAccessToken: newToken }) },
   });
   return { metaDatasetId: datasetId, metaTokenSet: true };
-};
-
-/**
- * Interroge Meta avec le jeu de données et le jeton enregistrés, sans rien
- * envoyer. Répond en clair : ce que Meta dit, pas un code.
- */
-export const testLeadIntakeMetaCrm = async (
-  { searchId }: { searchId: string },
-  context: any,
-): Promise<{ ok: boolean; message: string }> => {
-  const { webhook } = await requireIntake(context, searchId, { admin: true });
-  if (!webhook.metaDatasetId || !webhook.metaAccessToken) {
-    return { ok: false, message: "Enregistrez d'abord l'identifiant et le jeton." };
-  }
-  return testMetaConnection(webhook.metaDatasetId, webhook.metaAccessToken);
 };
 
 /**
