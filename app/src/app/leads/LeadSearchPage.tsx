@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { useSearchParams, useNavigate } from 'react-router';
 import toast from 'react-hot-toast';
-import { announceMetaSend } from './metaToast';
+import { expectsMetaSend, trackMetaSend } from './metaToast';
 
 import {
   useQuery,
@@ -3505,7 +3505,10 @@ function LeadsKanban({
   // Glisser une carte ou la déplacer par son menu : un geste sur une carte, qui
   // la prend si elle est libre. Le déplacement groupé passe par `bulkMove`.
   async function updateStatus(leadId: string, newStatus: string) {
-    announceMetaSend(await updateLead({ id: leadId, status: newStatus, claim: true }));
+    await trackMetaSend(
+      expectsMetaSend(leads.find(l => l.id === leadId) as any, statusConfigs, newStatus),
+      updateLead({ id: leadId, status: newStatus, claim: true }),
+    );
   }
   async function reorder(status: string, orderedIds: string[]) {
     await (reorderLeads as any)({ searchId, status, orderedIds });
@@ -3592,13 +3595,19 @@ function LeadsKanban({
     // message pour le lot, avec le compte de ce qui est réellement parti.
     let metaAccepted = 0;
     let metaRefused: string | null = null;
+    const metaExpected = movers.filter(l => expectsMetaSend(l as any, statusConfigs, status)).length;
+    const metaToastId = metaExpected > 0
+      ? toast.loading(`Envoi à Meta… (${metaExpected} prospect${metaExpected > 1 ? 's' : ''})`, { style: { borderLeft: '4px solid #0866FF' } })
+      : undefined;
     const failures = await runBulk(movers, async lead => {
       const send = ((await updateLead({ id: lead.id, status })) as any)?.metaSend;
       if (send?.status === 'accepted') metaAccepted++;
       else if (send?.status === 'refused') metaRefused = send.error ?? 'raison inconnue';
     }, { concurrency: 4 });
+    if (metaToastId && metaAccepted === 0) toast.dismiss(metaToastId);
     if (metaAccepted > 0) {
-      toast.success(`Envoyé à Meta : ${metaAccepted} prospect${metaAccepted > 1 ? 's' : ''}`, {
+      toast.success(`Meta a bien reçu : ${metaAccepted} prospect${metaAccepted > 1 ? 's' : ''}`, {
+        id: metaToastId,
         style: { borderLeft: '4px solid #0866FF' },
         iconTheme: { primary: '#0866FF', secondary: '#fff' },
       });

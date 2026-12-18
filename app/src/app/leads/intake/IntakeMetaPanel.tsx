@@ -372,9 +372,11 @@ function MetaPanel({ searchId, isAdmin, datasetId, tokenSet, qualifiedStatus, co
                   </tbody>
                 </table>
                 <p className='mt-2'>
-                  Quand un envoi part vraiment et que Meta l'accepte, un message{' '}
-                  <strong style={{ color: '#0866FF' }}>« Envoyé à Meta »</strong> s'affiche en bas de l'écran.
-                  Pas de message, pas d'envoi : c'est le cas d'un prospect saisi à la main, par exemple.
+                  Chaque envoi se voit en deux temps, en bas de l'écran :{' '}
+                  <strong style={{ color: '#0866FF' }}>« Envoi à Meta… »</strong> pendant qu'on attend sa
+                  réponse, puis <strong style={{ color: '#0866FF' }}>« Meta a bien reçu »</strong> — ou la
+                  raison de son refus, en rouge. Pas de message, pas d'envoi : c'est le cas d'un prospect
+                  saisi à la main, par exemple.
                 </p>
 
                 <p className='mt-3'>
