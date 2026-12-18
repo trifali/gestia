@@ -41,6 +41,8 @@ type StageArgs = {
   externalId: string | null | undefined;
   /** La clé du statut Gestia (nouveau, qualifie, converti…) : elle devient le nom de l'étape chez Meta. */
   status: string;
+  /** La colonne que la carte quitte. Absente à l'arrivée du prospect. */
+  previousStatus?: string | null;
 };
 
 /**
@@ -52,7 +54,7 @@ export function sendLeadStage(args: StageArgs): void {
   });
 }
 
-async function deliver({ searchId, externalId, status }: StageArgs): Promise<void> {
+async function deliver({ searchId, externalId, status, previousStatus }: StageArgs): Promise<void> {
   // Le filtre le moins cher d'abord : la plupart des prospects ne viennent pas
   // de Meta, et n'ont pas à coûter une requête.
   const leadId = metaLeadId(externalId);
@@ -61,7 +63,7 @@ async function deliver({ searchId, externalId, status }: StageArgs): Promise<voi
 
   const source = await (prisma as any).leadInboundWebhook.findUnique({
     where: { searchId },
-    select: { metaDatasetId: true, metaAccessToken: true },
+    select: { metaDatasetId: true, metaAccessToken: true, metaQualifiedStatus: true, metaConvertedStatus: true },
   });
   const datasetId = (source?.metaDatasetId || '').trim();
   const token = (source?.metaAccessToken || '').trim();
@@ -72,17 +74,29 @@ async function deliver({ searchId, externalId, status }: StageArgs): Promise<voi
   // `lead_id` doit partir comme un nombre, mais il peut dépasser ce qu'un
   // nombre JavaScript représente exactement : on sérialise avec un repère,
   // puis on y écrit les chiffres tels quels.
-  const body = JSON.stringify({
-    data: [
-      {
-        event_name: stage,
-        event_time: Math.floor(Date.now() / 1000),
-        action_source: 'system_generated',
-        custom_data: { event_source: 'crm', lead_event_source: 'Gestia' },
-        user_data: { lead_id: '__LEAD_ID__' },
-      },
-    ],
-  }).replace('"__LEAD_ID__"', leadId);
+  const now = Math.floor(Date.now() / 1000);
+  const event = (name: string, time: number) => ({
+    event_name: name,
+    event_time: time,
+    action_source: 'system_generated',
+    custom_data: { event_source: 'crm', lead_event_source: 'Gestia' },
+    user_data: { lead_id: '__LEAD_ID__' },
+  });
+
+  // Meta veut les étapes dans l'ordre : un prospect « converti » doit avoir été
+  // « qualifié » avant. Une vente conclue au premier appel saute cette colonne —
+  // on annonce alors l'étape manquante une seconde plus tôt, plutôt que de
+  // demander à quelqu'un de déplacer la carte deux fois. Renvoyer « qualifié »
+  // pour un prospect qui l'avait déjà été est sans effet : Meta compte des
+  // prospects uniques par étape.
+  const qualified = (source?.metaQualifiedStatus || '').trim();
+  const converted = (source?.metaConvertedStatus || '').trim();
+  const events = [event(stage, now)];
+  if (converted && qualified && stage === converted && qualified !== converted && previousStatus !== qualified) {
+    events.unshift(event(qualified, now - 1));
+  }
+
+  const body = JSON.stringify({ data: events }).split('"__LEAD_ID__"').join(leadId);
 
   const res = await fetch(
     `https://graph.facebook.com/${version}/${encodeURIComponent(datasetId)}/events`,

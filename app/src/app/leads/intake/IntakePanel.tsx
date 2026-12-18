@@ -256,6 +256,8 @@ export function IntakePanel({
           canAutoReply={cfg.canAutoReply}
           metaDatasetId={cfg.metaDatasetId ?? null}
           metaTokenSet={!!cfg.metaTokenSet}
+          metaQualifiedStatus={cfg.metaQualifiedStatus ?? null}
+          metaConvertedStatus={cfg.metaConvertedStatus ?? null}
           onSimulated={async () => {
             await refetchSample();
             setListening(false);

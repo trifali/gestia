@@ -1143,6 +1143,12 @@ action saveLeadIntakeMetaCrm {
   fn: import { saveLeadIntakeMetaCrm } from "@src/app/leads/intakeOperations",
   entities: [User, LeadSearch, LeadInboundWebhook]
 }
+// Les deux colonnes que Meta regarde. `LeadStatusConfig` : les clés sont
+// vérifiées contre les statuts réels du tableau.
+action saveLeadIntakeMetaStages {
+  fn: import { saveLeadIntakeMetaStages } from "@src/app/leads/intakeOperations",
+  entities: [User, LeadSearch, LeadInboundWebhook, LeadStatusConfig]
+}
 action simulateLeadIntakeCall {
   fn: import { simulateLeadIntakeCall } from "@src/app/leads/intakeOperations",
   entities: [User, LeadSearch, LeadInboundWebhook, LeadInboundEvent]

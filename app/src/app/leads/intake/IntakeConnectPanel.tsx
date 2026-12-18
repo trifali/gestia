@@ -64,6 +64,8 @@ export function IntakeConnectPanel({
   canAutoReply,
   metaDatasetId,
   metaTokenSet,
+  metaQualifiedStatus,
+  metaConvertedStatus,
 }: {
   searchId: string;
   url: string;
@@ -91,6 +93,8 @@ export function IntakeConnectPanel({
   /** Retour des étapes vers Meta : jeu de données visé, et présence d'un jeton. */
   metaDatasetId: string | null;
   metaTokenSet: boolean;
+  metaQualifiedStatus: string | null;
+  metaConvertedStatus: string | null;
 }) {
   const [secret, setSecret] = useState<string | null>(null);
   const [revealing, setRevealing] = useState(false);
@@ -218,6 +222,8 @@ export function IntakeConnectPanel({
         isAdmin={isAdmin}
         datasetId={metaDatasetId}
         tokenSet={metaTokenSet}
+        qualifiedStatus={metaQualifiedStatus}
+        convertedStatus={metaConvertedStatus}
         onSaved={onAlertsChanged}
       />
 

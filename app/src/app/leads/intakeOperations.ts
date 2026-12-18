@@ -13,7 +13,7 @@ import { randomBytes } from 'crypto';
 import { z } from 'zod';
 import { requireAdmin } from '../../server/tenant';
 import { formatPhoneDisplay, toE164 } from '../../shared/phone';
-import { resolveIntakeStatus, viaShareLink } from './operations';
+import { effectiveStatusConfigs, resolveIntakeStatus, viaShareLink } from './operations';
 import { insertMappedLead, registerLeadSources } from '../../server/leadIntake/persist';
 import {
   applyMapping,
@@ -177,6 +177,9 @@ export type LeadIntakeConfig = {
   /** Retour des étapes vers Meta : le jeu de données visé, et si un jeton est enregistré (jamais le jeton lui-même). */
   metaDatasetId: string | null;
   metaTokenSet: boolean;
+  /** Les colonnes « bon prospect » et « client » pour Meta : des clés de statut du tableau. */
+  metaQualifiedStatus: string | null;
+  metaConvertedStatus: string | null;
 };
 
 export const getLeadIntakeConfig = async (
@@ -225,6 +228,8 @@ export const getLeadIntakeConfig = async (
     canAutoReply: !!(company?.telnyxPhoneNumber && company?.telnyxApiKey),
     metaDatasetId: webhook.metaDatasetId?.trim() || null,
     metaTokenSet: !!webhook.metaAccessToken?.trim(),
+    metaQualifiedStatus: webhook.metaQualifiedStatus || null,
+    metaConvertedStatus: webhook.metaConvertedStatus || null,
   };
 };
 
@@ -740,6 +745,39 @@ export const saveLeadIntakeMetaCrm = async (
     data: { metaDatasetId: datasetId, ...(newToken && { metaAccessToken: newToken }) },
   });
   return { metaDatasetId: datasetId, metaTokenSet: true };
+};
+
+/**
+ * Désigne les deux colonnes qui comptent pour Meta : « bon prospect » et
+ * « client ». Vide = non désignée.
+ *
+ * Opération à part de `saveLeadIntakeMetaCrm` : choisir une colonne ne doit pas
+ * exiger de ressaisir un jeton, et l'inverse non plus. Les clés sont vérifiées
+ * contre les statuts réels du tableau — une colonne supprimée depuis ne doit
+ * pas rester désignée en silence.
+ */
+export const saveLeadIntakeMetaStages = async (
+  args: { searchId: string; qualifiedStatus?: string | null; convertedStatus?: string | null },
+  context: any,
+): Promise<{ metaQualifiedStatus: string | null; metaConvertedStatus: string | null }> => {
+  const { companyId, webhook } = await requireIntake(context, args.searchId, { admin: true });
+
+  const qualified = String(args.qualifiedStatus ?? '').trim() || null;
+  const converted = String(args.convertedStatus ?? '').trim() || null;
+  if (qualified && converted && qualified === converted) {
+    throw new HttpError(400, 'Choisissez deux colonnes différentes.');
+  }
+
+  const known = (await effectiveStatusConfigs(context.entities, companyId, args.searchId)).map((c: any) => c.key);
+  for (const key of [qualified, converted]) {
+    if (key && !known.includes(key)) throw new HttpError(400, "Cette colonne n'existe plus sur le tableau.");
+  }
+
+  await context.entities.LeadInboundWebhook.update({
+    where: { id: webhook.id },
+    data: { metaQualifiedStatus: qualified, metaConvertedStatus: converted },
+  });
+  return { metaQualifiedStatus: qualified, metaConvertedStatus: converted };
 };
 
 /**

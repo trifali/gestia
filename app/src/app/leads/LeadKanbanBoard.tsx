@@ -527,6 +527,17 @@ function KanbanColumn({
         <h3 className='min-w-0 truncate text-[15px] font-semibold text-ink' title={config.label}>
           {config.label}
         </h3>
+        {(config as any).metaRole && (
+          // La colonne compte pour Meta : on le dit ici, là où l'on dépose la carte.
+          <span
+            className='shrink-0 rounded-full border border-accent-200 bg-accent-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent-700'
+            title={(config as any).metaRole === 'converted'
+              ? 'Meta : client. Déposez ici une vente conclue — Meta apprend à trouver des gens qui achètent.'
+              : 'Meta : bon prospect. Déposez ici seulement un intérêt réel — Meta apprend à trouver des gens comme eux, même si la carte repart ensuite.'}
+          >
+            Meta
+          </span>
+        )}
         <span className='shrink-0 rounded-full bg-canvas-200 px-2 py-0.5 text-xs font-medium text-ink-700'>
           {ids.length}
         </span>

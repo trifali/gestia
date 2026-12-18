@@ -1240,6 +1240,12 @@ model LeadInboundWebhook {
   // client, comme telnyxApiKey : l'écran sait seulement s'il existe.
   metaDatasetId   String?
   metaAccessToken String?
+  // Les deux colonnes qui comptent pour Meta : « bon prospect » et « client ».
+  // Des clés de statut du tableau. Elles servent à deux choses : dire à l'écran
+  // quelles colonnes Meta regarde, et rattraper l'étape « qualifié » quand une
+  // carte saute directement à « converti » (Meta veut les étapes dans l'ordre).
+  metaQualifiedStatus String?
+  metaConvertedStatus String?
 
   events LeadInboundEvent[]
 

@@ -1,4 +1,4 @@
-import { HttpError } from 'wasp/server';
+import { HttpError, prisma } from 'wasp/server';
 import { UNKNOWN_STATUS_KEY } from '../../shared/leadStatus';
 import {
   DEFAULT_LEAD_SOURCES,
@@ -395,7 +395,7 @@ export const updateLead: UpdateLead<
 
   // Un vrai changement de colonne s'annonce à Meta (inerte hors prospects Meta).
   if (status !== undefined && status !== lead.status) {
-    sendLeadStage({ searchId: lead.searchId, externalId: (lead as any).externalId, status });
+    sendLeadStage({ searchId: lead.searchId, externalId: (lead as any).externalId, status, previousStatus: lead.status });
   }
 
   // Persist status/notes to ProspectStatus so they survive search deletion
@@ -776,6 +776,31 @@ export const resetLeadCardFields = async (
  * les siens s'il en a, ceux de l'entreprise sinon. Les lignes portent leur
  * `searchId`, ce qui suffit au client pour savoir s'il regarde une surcharge.
  */
+/**
+ * Marque les deux colonnes que Meta regarde (voir server/metaCrm) : `metaRole`
+ * vaut `qualified` ou `converted` sur ces statuts, et n'existe pas ailleurs.
+ * Le tableau s'en sert pour le dire dans l'en-tête de colonne, là où l'on
+ * déplace les cartes — pas seulement au fond d'un panneau de réglages.
+ *
+ * Seulement quand le retour vers Meta est branché : un rôle affiché sur un
+ * tableau qui n'envoie rien serait une promesse fausse. `prisma` directement :
+ * cette décoration ne doit pas obliger chaque requête de statuts à déclarer la
+ * source du tableau parmi ses entités.
+ */
+async function withMetaRoles<T extends { key: string }>(configs: T[], searchId?: string | null): Promise<T[]> {
+  if (!searchId) return configs;
+  const source = await (prisma as any).leadInboundWebhook.findUnique({
+    where: { searchId },
+    select: { metaDatasetId: true, metaAccessToken: true, metaQualifiedStatus: true, metaConvertedStatus: true },
+  });
+  if (!source?.metaDatasetId || !source?.metaAccessToken) return configs;
+  return configs.map(c =>
+    c.key === source.metaConvertedStatus ? { ...c, metaRole: 'converted' }
+      : c.key === source.metaQualifiedStatus ? { ...c, metaRole: 'qualified' }
+        : c,
+  );
+}
+
 export const getLeadStatusConfigs: GetLeadStatusConfigs<
   { searchId?: string } | void,
   LeadStatusConfig[]
@@ -793,7 +818,7 @@ export const getLeadStatusConfigs: GetLeadStatusConfigs<
 
   const configs = await effectiveStatusConfigs(context.entities, companyId, searchId);
   // Always append the virtual unknown column at the end
-  return [...configs, VIRTUAL_UNKNOWN];
+  return [...(await withMetaRoles(configs, searchId)), VIRTUAL_UNKNOWN];
 };
 
 export const createLeadStatusConfig: CreateLeadStatusConfig<
@@ -2343,9 +2368,8 @@ export const getLeadSearchByToken = async (
 
   // Ceux du tableau partagé, pas ceux de l'entreprise : un employé qui reçoit le
   // lien doit voir exactement les colonnes que voit son patron.
-  const statusConfigs = await effectiveStatusConfigs(
-    context.entities,
-    search.companyId,
+  const statusConfigs = await withMetaRoles(
+    await effectiveStatusConfigs(context.entities, search.companyId, search.id),
     search.id,
   );
 
@@ -2468,6 +2492,7 @@ export const updateLeadByToken = async (
       searchId: shareToken.searchId,
       externalId: lead.externalId,
       status: fields.status,
+      previousStatus: lead.status,
     });
   }
   return updated;
