@@ -1814,10 +1814,16 @@ export function ManageStatusesModal({
     try {
       await ops.reorderStatuses({ items });
       onRefresh();
-    } catch {
-      toast.error('Erreur lors du réordonnancement');
+    } catch (e: any) {
+      toast.error(e?.message ?? 'Erreur lors du réordonnancement');
+      setOrdered(configs.filter(c => c.key !== UNKNOWN_STATUS_KEY));
     }
   }
+
+  // Le retour vers Meta est branché dès qu'une colonne porte un rôle. La
+  // première colonne est alors celle dont la clé part chez Meta à l'arrivée de
+  // chaque prospect : elle seule garde sa place.
+  const metaOn = ordered.some(c => !!(c as any).metaRole);
 
   return (
     <div className='space-y-4'>
@@ -1880,16 +1886,20 @@ export function ManageStatusesModal({
       <div className='space-y-2'>
       {ordered.map((c, index) => {
         // Une colonne suivie par Meta se verrouille comme un statut système : son
-        // nom, sa place et son existence font partie de ce que Meta étudie.
+        // nom et son existence font partie de ce que Meta étudie. Sa place, non
+        // — Meta la reconnaît à sa clé — sauf pour la colonne d'arrivée, qui
+        // n'est « d'arrivée » que parce qu'elle est la première.
         const metaRole = (c as any).metaRole as string | undefined;
         const isSystem = c.key === 'nouveau' || c.key === 'qualifie' || !!metaRole;
+        const pinned = metaOn && index === 0;
+        const canMove = canEdit && !pinned;
         return (
         <div
           key={c.id}
-          draggable={canEdit && !isSystem}
-          onDragStart={() => canEdit && !isSystem && handleDragStart(index)}
-          onDragEnter={() => canEdit && !isSystem && handleDragEnter(index)}
-          onDragEnd={canEdit && !isSystem ? handleDragEnd : undefined}
+          draggable={canMove}
+          onDragStart={() => canMove && handleDragStart(index)}
+          onDragEnter={() => canMove && handleDragEnter(index)}
+          onDragEnd={canMove ? handleDragEnd : undefined}
           onDragOver={e => e.preventDefault()}
           className={`flex items-center gap-2 p-2.5 rounded-xl border transition-colors ${
             dragOverIndex === index ? 'border-accent-400 bg-accent-50' : 'border-line'
@@ -1921,8 +1931,12 @@ export function ManageStatusesModal({
             <>
               {/* Drag handle */}
               <span
-                className={`text-muted shrink-0 ${canEdit ? 'cursor-grab active:cursor-grabbing' : 'opacity-40'}`}
-                title={canEdit ? 'Glisser pour réordonner' : undefined}
+                className={`text-muted shrink-0 ${canMove ? 'cursor-grab active:cursor-grabbing' : 'opacity-40'}`}
+                title={canMove
+                  ? 'Glisser pour réordonner'
+                  : pinned && canEdit
+                    ? 'Reste en première position : c\'est sous cette colonne que l\'arrivée de chaque prospect est annoncée à Meta.'
+                    : undefined}
               >
                 <LuGripVertical size={16} />
               </span>
@@ -1934,7 +1948,9 @@ export function ManageStatusesModal({
                   style={{ backgroundColor: '#0866FF' }}
                   title={`Suivie par Meta comme « ${
                     metaRole === 'converted' ? 'client' : metaRole === 'qualified' ? 'bon prospect' : 'nouveau prospect'
-                  } ». Verrouillée tant que le retour vers Meta est branché sur ce rôle (Source › Retour des statuts vers Meta).`}
+                  } ». Nom et suppression verrouillés tant que le retour vers Meta est branché sur ce rôle (Source › Retour des statuts vers Meta). ${
+                    pinned ? 'Reste en première position.' : 'Se déplace librement.'
+                  }`}
                 >
                   Meta
                 </span>

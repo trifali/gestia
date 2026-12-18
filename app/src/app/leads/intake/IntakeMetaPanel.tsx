@@ -382,8 +382,8 @@ function MetaPanel({ searchId, isAdmin, datasetId, tokenSet, qualifiedStatus, co
                 <p className='mt-3'>
                   Sur le tableau, ces trois colonnes sont en <strong style={{ color: '#0866FF' }}>bleu</strong>{' '}
                   avec une pastille <strong>Meta</strong>, et verrouillées dans « Statuts » tant qu'elles
-                  jouent ce rôle : ni renommées, ni déplacées, ni supprimées. Seuls les prospects venus du
-                  formulaire Meta sont annoncés.
+                  jouent ce rôle : ni renommées, ni supprimées. Elles se déplacent comme les autres, sauf
+                  la première, qui reste en tête. Seuls les prospects venus du formulaire Meta sont annoncés.
                 </p>
               </div>
             </div>

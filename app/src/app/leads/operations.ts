@@ -1033,9 +1033,38 @@ export const reorderLeadStatusConfigs = async (
   context: any,
 ): Promise<void> => {
   const companyId = ensureCompany(context.user);
+  const Config = (context.entities as any).LeadStatusConfig;
+
+  // Tout se réordonne, y compris les colonnes verrouillées — sauf que la tête
+  // ne change pas quand Meta suit le tableau : la première colonne est celle
+  // dont la clé part chez Meta à l'arrivée de chaque prospect (voir
+  // `withMetaRoles`), et la déloger renommerait l'étape en cours de route.
+  const anchor = items?.length
+    ? await Config.findFirst({ where: { id: items[0].id, companyId }, select: { searchId: true } })
+    : null;
+  if (anchor) {
+    const current: any[] = (await Config.findMany({
+      where: { companyId, searchId: anchor.searchId ?? null },
+      orderBy: { order: 'asc' },
+    })).filter((c: any) => c.key !== UNKNOWN_STATUS_KEY);
+    const tracked = (await withMetaRoles(current, companyId, anchor.searchId)).some((c: any) => c.metaRole);
+    if (tracked && current.length > 0) {
+      const next = new Map(items.map(i => [i.id, i.order]));
+      const reordered = current
+        .map((c, i) => ({ key: c.key, order: next.get(c.id) ?? c.order, was: i }))
+        .sort((a, b) => a.order - b.order || a.was - b.was);
+      if (reordered[0].key !== current[0].key) {
+        throw new HttpError(
+          400,
+          'La première colonne reste en tête : c\'est sous elle que l\'arrivée de chaque prospect est annoncée à Meta.',
+        );
+      }
+    }
+  }
+
   await Promise.all(
     items.map(({ id, order }: { id: string; order: number }) =>
-      (context.entities as any).LeadStatusConfig.updateMany({
+      Config.updateMany({
         where: { id, companyId },
         data: { order },
       })
