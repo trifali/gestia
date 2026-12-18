@@ -1143,6 +1143,12 @@ action saveLeadIntakeMetaCrm {
   fn: import { saveLeadIntakeMetaCrm } from "@src/app/leads/intakeOperations",
   entities: [User, LeadSearch, LeadInboundWebhook]
 }
+// Test de connexion par un vrai envoi : renvoie l'arrivée du dernier prospect
+// Meta du tableau. `LeadStatusConfig` : il faut la colonne d'arrivée.
+action testLeadIntakeMetaCrm {
+  fn: import { testLeadIntakeMetaCrm } from "@src/app/leads/intakeOperations",
+  entities: [User, LeadSearch, Lead, LeadInboundWebhook, LeadStatusConfig]
+}
 // Les deux colonnes que Meta regarde. `LeadStatusConfig` : les clés sont
 // vérifiées contre les statuts réels du tableau.
 action saveLeadIntakeMetaStages {

@@ -57,7 +57,11 @@ export function sendLeadStage(args: StageArgs): void {
   });
 }
 
-async function deliver({ searchId, externalId, status, previousStatus, arrival }: StageArgs): Promise<void> {
+/**
+ * Envoie, et rend ce qu'il s'est passé : `undefined` si rien n'avait à partir,
+ * `null` si Meta a accepté, sinon la raison du refus.
+ */
+async function deliver({ searchId, externalId, status, previousStatus, arrival }: StageArgs): Promise<string | null | undefined> {
   // Le filtre le moins cher d'abord : la plupart des prospects ne viennent pas
   // de Meta, et n'ont pas à coûter une requête.
   const leadId = metaLeadId(externalId);
@@ -131,6 +135,33 @@ async function deliver({ searchId, externalId, status, previousStatus, arrival }
   await (prisma as any).leadInboundWebhook
     .update({ where: { searchId }, data: { metaLastSentAt: new Date(), metaLastError: error } })
     .catch(() => undefined);
+  return error;
+}
+
+/**
+ * Le test de connexion : un vrai envoi, attendu, dont on rend la réponse.
+ *
+ * Un jeton de l'API Conversions ne sait qu'envoyer — lui faire *lire* le jeu de
+ * données échoue toujours (« Missing Permission »), même quand tout marche. On
+ * teste donc ce qui compte : on renvoie l'arrivée d'un prospect Meta déjà sur
+ * le tableau. C'est un fait vrai, déjà annoncé une fois, et Meta compte des
+ * prospects uniques par étape : le test ne fausse aucun chiffre, et il emprunte
+ * exactement le chemin d'un envoi réel — jeton, jeu de données, version, format.
+ */
+export async function testMetaConnection(args: {
+  searchId: string;
+  externalId: string;
+  arrivalStatus: string;
+}): Promise<{ ok: boolean; message: string }> {
+  const result = await deliver({
+    searchId: args.searchId,
+    externalId: args.externalId,
+    status: args.arrivalStatus,
+    arrival: true,
+  }).catch((err: any) => `Envoi impossible : ${err?.message ?? 'erreur inconnue'}`);
+  if (result === undefined) return { ok: false, message: "Enregistrez d'abord l'identifiant et le jeton." };
+  if (result === null) return { ok: true, message: 'Meta a accepté l\'envoi de test. La connexion fonctionne.' };
+  return { ok: false, message: `Meta a refusé l'envoi de test : ${result}` };
 }
 
 /** La raison donnée par Meta, lisible : son message d'erreur s'il y en a un, sinon le code HTTP. */

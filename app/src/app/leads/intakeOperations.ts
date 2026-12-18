@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { requireAdmin } from '../../server/tenant';
 import { formatPhoneDisplay, toE164 } from '../../shared/phone';
 import { effectiveStatusConfigs, resolveIntakeStatus, viaShareLink } from './operations';
+import { testMetaConnection } from '../../server/metaCrm';
 import { insertMappedLead, registerLeadSources } from '../../server/leadIntake/persist';
 import {
   applyMapping,
@@ -750,6 +751,37 @@ export const saveLeadIntakeMetaCrm = async (
     data: { metaDatasetId: datasetId, ...(newToken && { metaAccessToken: newToken }) },
   });
   return { metaDatasetId: datasetId, metaTokenSet: true };
+};
+
+/**
+ * Teste la connexion à Meta par un vrai envoi (voir `testMetaConnection`) : on
+ * renvoie l'arrivée du prospect Meta le plus récent du tableau. Sans prospect
+ * Meta, pas de test possible — et pas d'envoi inventé pour autant.
+ */
+export const testLeadIntakeMetaCrm = async (
+  { searchId }: { searchId: string },
+  context: any,
+): Promise<{ ok: boolean; message: string }> => {
+  const { companyId, webhook } = await requireIntake(context, searchId, { admin: true });
+  if (!webhook.metaDatasetId || !webhook.metaAccessToken) {
+    return { ok: false, message: "Enregistrez d'abord l'identifiant et le jeton." };
+  }
+  const lead = await context.entities.Lead.findFirst({
+    where: { searchId, externalId: { startsWith: 'l:' } },
+    orderBy: { createdAt: 'desc' },
+    select: { externalId: true },
+  });
+  if (!lead?.externalId) {
+    return {
+      ok: false,
+      message: "Aucun prospect venu d'un formulaire Meta sur ce tableau : le test se fera tout seul à la première arrivée.",
+    };
+  }
+  return testMetaConnection({
+    searchId,
+    externalId: lead.externalId,
+    arrivalStatus: await resolveIntakeStatus(context.entities, companyId, searchId),
+  });
 };
 
 /**
